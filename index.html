@@ -3,13 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>معلم صيانة التكييف والتبريد الذكي</title>
+<title>معلم صيانة التكييف والتبريد الذكي (POST + احتياط)</title>
 <style>
   :root {
     --emerald: #0f766e;
     --emerald-light: #14b8a6;
     --sky: #0ea5e9;
-    --gold: #d97706;
     --cream: #fdfbf7;
     --card: #ffffff;
     --text: #1e293b;
@@ -71,7 +70,6 @@
     color: var(--muted);
     display: flex;
     justify-content: space-between;
-    align-items: center;
     flex-wrap: wrap;
     gap: 6px;
   }
@@ -175,33 +173,33 @@
 <div class="container">
   <header>
     <h1>❄️ معلم صيانة التكييف والتبريد الذكي</h1>
-    <p>المساعد الافتراضي للأستاذ عمر حسان عبره</p>
+    <p>المساعد الافتراضي للأستاذ عمر حسان عبره • وضع POST + احتياط ذكي</p>
   </header>
 
   <div class="toolbar">
     <div>
-      <button class="btn-small" onclick="testConnection()">🔍 فحص حالة الخادم</button>
+      <button class="btn-small" onclick="testPostConnection()">🔍 فحص POST</button>
       <button class="btn-small" id="voiceBtn" onclick="toggleVoice()">🔇 الصوت: متوقف</button>
     </div>
     <button class="btn-small" onclick="clearChat()">🗑️ مسح المحادثة</button>
   </div>
 
   <div class="status-bar">
-    <span>الحالة: <span id="netStatus" class="status-ok">جاهز للتجربة</span></span>
+    <span>الحالة: <span id="netStatus" class="status-ok">جاهز (POST)</span></span>
     <span id="latencyInfo">الزمن: --</span>
   </div>
 
   <div class="quick-topics">
     <button class="chip" onclick="quickAsk('ما سبب ضعف تبريد المكيف السبليت مع أن المروحة تعمل؟')">ضعف تبريد السبليت</button>
     <button class="chip" onclick="quickAsk('اشرح لي طريقة شحن غاز الفريون R410A خطوة بخطوة مع احتياطات السلامة')">شحن فريون R410A</button>
-    <button class="chip" onclick="quickAsk('كيف أفحص كابستور (مكثف) المكيف باستخدام جهاز الملتيميتر؟')">فحص الكابستور</button>
-    <button class="chip" onclick="quickAsk('ما هي مكونات دائرة التبريد الأساسية ووظيفة كل قطعة؟')">دائرة التبريد الأساسية</button>
+    <button class="chip" onclick="quickAsk('كيف أفحص كابستور المكيف باستخدام جهاز الملتيميتر؟')">فحص الكابستور</button>
+    <button class="chip" onclick="quickAsk('المكيف يفصل كل 5 دقائق ما السبب؟')">فصل متكرر</button>
   </div>
 
   <div class="chat-box" id="chatBox">
     <div class="msg ai">أهلاً بك في دورة صيانة التكييف والتبريد.
 أنا المساعد الافتراضي للأستاذ عمر حسان عبره.
-اكتب سؤالك عن أي عطل (مكيف سبليت، شباك، ثلاجة، كمبروسر، فريون، أو كابستور) وسأشرح لك الحل عملياً خطوة بخطوة.</div>
+اكتب سؤالك عن أي عطل وسأحاول جلب رد مباشر عبر POST، وإذا حجب الخادم الطلب سأعطيك شرحاً عملياً من بنك الصيانة فوراً.</div>
   </div>
 
   <div class="input-area">
@@ -209,21 +207,41 @@
     <button class="send-btn" id="sendBtn" onclick="sendMessage()">إرسال</button>
   </div>
 
-  <footer>مصمم ليعمل بخفة على الهواتف والأجهزة الضعيفة • مع تحيات الأستاذ عمر حسان عبره</footer>
+  <footer>مصمم للعمل الخفيف على الهواتف • مع تحيات الأستاذ عمر حسان عبره</footer>
 </div>
 
 <script>
-  // إعداد الرابط في متغير واحد لسهولة التبديل مستقبلاً
-  const AI_ENDPOINT = "https://text.pollinations.ai/";
-  const REQUEST_TIMEOUT_MS = 25000; // مهلة 25 ثانية للإنترنت الضعيف
+  const AI_POST_URL = "https://text.pollinations.ai/";
+  const REQUEST_TIMEOUT_MS = 25000;
 
-  const SYSTEM_PROMPT = `أنت معلم مهني خبير في صيانة التكييف والتبريد، تعمل كالمساعد الافتراضي للأستاذ عمر حسان عبره.
-أجب باللغة العربية الواضحة وبأسلوب عملي مباشر ومرتب بخطوات (1، 2، 3).
-اذكر دائماً إجراءات السلامة الكهربائية عند التعامل مع الكهرباء أو الفريون.
-لا تخرج عن موضوع التكييف والتبريد وصيانته.`;
+  const SYSTEM_PROMPT =
+    "أنت معلم مهني خبير في صيانة التكييف والتبريد. أجب بالعربية بخطوات مرقمة مع تنبيهات السلامة.";
+
+  // بنك إجابات احتياطي محلي عند رفض الفلاتر أو تعطل المزود
+  const LOCAL_KB = [
+    {
+      keys: ["ضعف", "تبريد", "مروحة", "سبليت"],
+      answer:
+        "أسباب ضعف تبريد المكيف السبليت مع عمل المروحة:\n1. اتساخ الفلاتر أو المبخر الداخلي (نظّفها بالماء وأعد تجفيفها).\n2. اتساخ المكثف الخارجي (اغسله بعد فصل الكهرباء).\n3. نقص شحنة الفريون أو وجود تسريب (افحص بالمانيفولد والصابون).\n4. ضعف كابستور الكمبروسر أو عطل صمام العاكس.\nتنبيه: افصل القاطع قبل أي غسيل أو فحص."
+    },
+    {
+      keys: ["فريون", "r410", "شحن", "غاز"],
+      answer:
+        "خطوات شحن الفريون R410A بأمان:\n1. تأكد من عدم وجود تسريب وإجراء تفريغ (Vacuum) للدائرة.\n2. ضع الأسطوانة مقلوبة عند الشحن السائل في R410A حسب تعليمات المصنع.\n3. راقب الضغط والأمبير تدريجياً ولا تتجاوز القيمة المحددة على لوحة الوحدة.\nتنبيه: استخدم نظارات وقفازات واقية."
+    },
+    {
+      keys: ["كابستور", "مكثف", "ملتيميتر", "قياس"],
+      answer:
+        "فحص الكابستور بأمان:\n1. افصل الكهرباء وانتظر لتفريغ الشحنة، ثم فرّغ الأطراف بحذر.\n2. افصل الأسلاك وصوّر أماكنها.\n3. اضبط الملتيميتر على وضع السعة (µF) وقارن القراءة بالمكتوب على الجسم (±5% إلى 10%).\n4. استبدله فوراً إذا كان منتفخاً أو القراءة منخفضة جداً."
+    },
+    {
+      keys: ["يفصل", "5 دقائق", "فصل", "متكرر", "أوفرلود"],
+      answer:
+        "أسباب فصل المكيف كل بضع دقائق:\n1. ارتفاع حرارة الوحدة الخارجية أو انسداد مجرى الهواء.\n2. تلف كابستور الضاغط أو ضعف مروحة المكثف.\n3. انسداد حساس الحرارة (Sensor) أو خلل في الكارت.\nتنبيه: لا تعِد التشغيل المتكرر؛ اترك الضاغط يبرد 10 دقائق."
+    }
+  ];
 
   let voiceEnabled = false;
-
   const chatBox = document.getElementById("chatBox");
   const userInput = document.getElementById("userInput");
   const sendBtn = document.getElementById("sendBtn");
@@ -248,7 +266,7 @@
   function addDiag(text) {
     const div = document.createElement("div");
     div.className = "diag";
-    div.textContent = "🛠️ تشخيص تقني: " + text;
+    div.textContent = "🛠️ تشخيص POST: " + text;
     chatBox.appendChild(div);
     chatBox.scrollTop = chatBox.scrollHeight;
   }
@@ -256,9 +274,7 @@
   function toggleVoice() {
     voiceEnabled = !voiceEnabled;
     voiceBtn.textContent = voiceEnabled ? "🔊 الصوت: يعمل" : "🔇 الصوت: متوقف";
-    if (!voiceEnabled && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    if (!voiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
   }
 
   function speakArabic(text) {
@@ -266,13 +282,12 @@
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = "ar-SA";
-    utter.rate = 0.95;
     window.speechSynthesis.speak(utter);
   }
 
   function clearChat() {
     chatBox.innerHTML = "";
-    addMessage("تم مسح المحادثة. اكتب سؤالك الجديد في صيانة التكييف والتبريد.", "ai");
+    addMessage("تم مسح المحادثة. اكتب سؤالك الجديد.", "ai");
   }
 
   function quickAsk(q) {
@@ -280,68 +295,109 @@
     sendMessage();
   }
 
-  // جلب الرد مع مهلة زمنية وتشخيص دقيق للخطأ
-  async function fetchWithDiagnosis(promptText) {
+  function isFilterRejection(text) {
+    const t = (text || "").toLowerCase();
+    return (
+      t.includes("didn't pass our filters") ||
+      t.includes("prompt can't be used") ||
+      t.includes("settings aren't supported") ||
+      t.includes("free credits")
+    );
+  }
+
+  function getLocalFallback(question) {
+    const q = question.toLowerCase();
+    for (const item of LOCAL_KB) {
+      if (item.keys.some((k) => q.includes(k))) {
+        return item.answer;
+      }
+    }
+    return (
+      "تعذر الوصول إلى رد مباشر من الخادم حالياً. كبداية عملية لأي عطل تكييف:\n" +
+      "1. افصل الكهرباء وتأكد من سلامة القاطع والفيوزات.\n" +
+      "2. نظّف الفلاتر والوحدة الخارجية من الغبار.\n" +
+      "3. افحص الكابستور وحساسات الحرارة ثم قِس ضغط الفريون بأمان."
+    );
+  }
+
+  async function fetchPostAI(question, compactSystem = false) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    const startTime = performance.now();
+    const start = performance.now();
+
+    const payload = {
+      messages: compactSystem
+        ? [{ role: "user", content: question }]
+        : [
+            { role: "system", content: SYSTEM_PROMPT },
+            { role: "user", content: question }
+          ],
+      model: "openai",
+      private: true
+    };
 
     try {
-      const url = AI_ENDPOINT + encodeURIComponent(promptText);
-      const response = await fetch(url, {
-        method: "GET",
+      const res = await fetch(AI_POST_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
         signal: controller.signal
       });
       clearTimeout(timer);
 
-      const elapsed = Math.round(performance.now() - startTime);
-      latencyInfo.textContent = "الزمن: " + elapsed + " مللي ثانية";
+      const elapsed = Math.round(performance.now() - start);
+      latencyInfo.textContent = "الزمن: " + elapsed + " ms";
 
-      if (!response.ok) {
+      const rawText = await res.text();
+      if (!res.ok) {
         return {
           ok: false,
-          reason: `الخادم رد برمز خطأ HTTP ${response.status} (${response.statusText || "ضغط أو حظر مؤقت"}).`,
-          code: response.status
+          filtered: isFilterRejection(rawText),
+          reason: `HTTP ${res.status} - ${rawText.slice(0, 120) || "رفض من الخادم"}`
         };
       }
 
-      const text = await response.text();
-      if (!text || text.trim().length === 0) {
-        return {
-          ok: false,
-          reason: "الخادم أعاد رداً فارغاً."
-        };
+      if (isFilterRejection(rawText)) {
+        return { ok: false, filtered: true, reason: "رفضت فلاتر الخادم هذا الطلب." };
       }
 
-      return { ok: true, text: text.trim(), elapsed };
+      // محاولة استخراج النص إذا كان الرد JSON
+      let finalText = rawText.trim();
+      try {
+        const parsed = JSON.parse(rawText);
+        finalText =
+          parsed?.choices?.[0]?.message?.content ||
+          parsed?.response ||
+          parsed?.text ||
+          finalText;
+      } catch (_) {}
+
+      if (!finalText) {
+        return { ok: false, filtered: false, reason: "رد فارغ من POST." };
+      }
+
+      return { ok: true, text: String(finalText).trim() };
     } catch (err) {
       clearTimeout(timer);
-      const elapsed = Math.round(performance.now() - startTime);
-      latencyInfo.textContent = "الزمن: " + elapsed + " مللي ثانية";
-
-      if (err.name === "AbortError") {
-        return {
-          ok: false,
-          reason: `انتهت المهلة (${REQUEST_TIMEOUT_MS / 1000} ثانية). السبب غالباً ضعف شديد في الشبكة أو بطء شديد من الخادم.`
-        };
-      }
+      const elapsed = Math.round(performance.now() - start);
+      latencyInfo.textContent = "الزمن: " + elapsed + " ms";
       return {
         ok: false,
-        reason: `فشل الاتصال بالشبكة أو حظر المتصفح (CORS / DNS / انقطاع إنترنت). التفاصيل: ${err.message}`
+        filtered: false,
+        reason: err.name === "AbortError" ? "انتهت مهلة POST." : err.message
       };
     }
   }
 
-  // زر فحص الخادم المباشر
-  async function testConnection() {
-    setStatus("جاري فحص الخادم...", "wait");
-    const result = await fetchWithDiagnosis("اكتب كلمة واحدة فقط: يعمل");
-    if (result.ok) {
-      setStatus("الخادم يعمل بنجاح", "ok");
-      addDiag(`نجح الفحص في ${result.elapsed} مللي ثانية. رد الخادم: "${result.text.slice(0, 60)}"`);
+  async function testPostConnection() {
+    setStatus("فحص POST...", "wait");
+    const r = await fetchPostAI("reply with OK", true);
+    if (r.ok) {
+      setStatus("POST يعمل", "ok");
+      addDiag("نجح طلب POST: " + r.text.slice(0, 80));
     } else {
-      setStatus("فشل الفحص", "err");
-      addDiag(result.reason);
+      setStatus("POST مرفوض/متعطل", "err");
+      addDiag(r.reason + (r.filtered ? " (سيتم تفعيل الاحتياط المحلي تلقائياً)" : ""));
     }
   }
 
@@ -351,21 +407,28 @@
 
     userInput.value = "";
     addMessage(q, "user");
-    const loadingMsg = addMessage("جاري التفكير وتجهيز الشرح العملي...", "ai");
+    const loadingMsg = addMessage("جاري الإرسال عبر POST...", "ai");
     sendBtn.disabled = true;
-    setStatus("جاري الاتصال بالذكاء...", "wait");
+    setStatus("إرسال POST...", "wait");
 
-    const fullPrompt = SYSTEM_PROMPT + "\n\nسؤال المتدرب: " + q;
-    const result = await fetchWithDiagnosis(fullPrompt);
+    // المحاولة 1: POST مع system prompt
+    let res = await fetchPostAI(q, false);
 
-    if (result.ok) {
-      loadingMsg.textContent = result.text;
-      setStatus("تم الرد بنجاح", "ok");
-      speakArabic(result.text);
+    // المحاولة 2: إذا رُفض بسبب الفلاتر أو الإعدادات، أعد المحاولة برسالة صافية بدون system
+    if (!res.ok && (res.filtered || res.reason.includes("400"))) {
+      res = await fetchPostAI(q, true);
+    }
+
+    if (res.ok) {
+      loadingMsg.textContent = res.text;
+      setStatus("تم الرد (POST)", "ok");
+      speakArabic(res.text);
     } else {
-      loadingMsg.textContent = "تعذر الحصول على رد ذكي الآن. راجع التشخيص بالأسفل لتعرف السبب الحقيقي.";
-      setStatus("خطأ في الاتصال", "err");
-      addDiag(result.reason);
+      const fallback = getLocalFallback(q);
+      loadingMsg.textContent = fallback + "\n\n(ملاحظة: تم الرد من بنك الصيانة المحلي لأن الخادم حجب الطلب.)";
+      setStatus("احتياط محلي نشط", "wait");
+      addDiag(res.reason);
+      speakArabic(fallback);
     }
 
     sendBtn.disabled = false;
